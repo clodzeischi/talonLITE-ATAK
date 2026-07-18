@@ -3,9 +3,7 @@ package com.atakmap.android.talonlite.core.math
 import kotlin.math.abs
 
 /**
- * A small dense double matrix, row-major. Hand-rolled so we pull in no linear-algebra
- * dependency (the TPC scanner gates on shipped deps) and kept deliberately simple — only
- * the handful of operations the Kalman filter needs.
+ * A small dense double matrix, row-major.
  *
  * Dimension mismatches are programming errors (never external data), so they fail fast with
  * require() rather than being swallowed.
