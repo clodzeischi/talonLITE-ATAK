@@ -7,6 +7,6 @@ import com.atakmap.android.talonlite.core.engine.RenderState
  * of threats. Called once per tick with the complete set — the adapter diffs against what
  * it drew last time. Implemented by the (untestable) ATAK adapter.
  */
-interface Renderer {
+fun interface Renderer {
     fun render(states: List<RenderState>)
 }
