@@ -1,0 +1,60 @@
+# Built application files
+*.apk
+*.aar
+*.ap_
+*.aab
+
+# Files for the ART/Dalvik VM
+*.dex
+
+# Java class files
+*.class
+
+# Generated files
+bin/
+gen/
+out/
+release/
+
+# Gradle
+.gradle/
+build/
+
+# Local configuration file (SDK path + credentials) — NEVER commit.
+# Contains sdk.dir and tak.gov artifactory credentials (takrepo.user/password).
+local.properties
+CLAUDE.md
+
+# Signing material — keep keystores out of the repo.
+# The takdev plugin generates build/android_keystore at build time.
+*.jks
+*.keystore
+android_keystore
+
+# Android Studio / IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+.navigation/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# NDK / native build intermediates
+obj/
+.externalNativeBuild/
+
+# Logs
+*.log
+
+# Generated user manual (produced by gradle/typst.gradle in CI)
+app/src/main/assets/usermanual.pdf
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Android profiling
+*.hprof
