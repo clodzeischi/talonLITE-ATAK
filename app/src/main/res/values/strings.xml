@@ -3,9 +3,6 @@
     <!-- App -->
     <string name="app_name">talonLITE</string>
     <!-- description -->
-    <string name="app_desc">This plugin demonstrate bare bones plugin UI, and may be used to start a new plugin project</string>
-
-
-
-
+    <string name="app_desc">This plugin works in conjunction with UASTool and Eagle-6 to provide
+        airspace situational awareness to UAS operators and helicopter pilots.</string>
 </resources>

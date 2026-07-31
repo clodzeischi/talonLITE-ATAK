@@ -1,0 +1,106 @@
+<?xml
+    version="1"
+    standalone="yes"
+    >
+    </?xml>
+<event
+    version="2"
+    uid="420025000151383432333337_1"
+    type="a-f-A-M-H-Q"
+    time="2026-07-31T01:20:24.367Z"
+    start="2026-07-31T01:20:24.367Z"
+    stale="2026-07-31T01:20:27.867Z"
+>
+    <detail>
+        <?xml
+            version="1"
+            encoding="UTF-8"
+        >
+    </?xml>
+    <_uastool
+        extendedCot=""
+        activeRoute=""
+    >
+    </_uastool>
+    <track
+        course="123.79"
+        slope="0"
+        speed="0.05"
+    >
+    </track>
+    <sensor
+        elevation="-0.6976625758"
+        vfov="36"
+        north="0"
+        roll="2.34303535"
+        range="256"
+        azimuth="123.7865645925"
+        fov="64"
+        type="r-e"
+        version="0.6"
+    >
+    </sensor>
+    <spatial>
+        <attitude
+            roll="2.34303535"
+            pitch="-0.6976625758"
+            yaw="123.7865645925"
+        >
+        </attitude>
+        <spin
+            roll="0"
+            pitch="0"
+            yaw="0"
+        >
+        </spin>
+    </spatial>
+    <vehicle
+        goHomeBatteryPercent="-2147483648"
+        hal="0.03"
+        flightTimeRemaining="0"
+        typeTag="_MAVLink_"
+        batteryRemainingCapacity="-1"
+        isFlying=""
+        flightTime="0"
+        type="MAVLink"
+        batteryMaxCapacity="100"
+        voltage="1.72"
+    >
+    </vehicle>
+    <_radio
+        rssi="-255"
+        gps=""
+    >
+    </_radio>
+    <waypointCollection>
+    </waypointCollection>
+    <_route
+        sender="ANDROID-0865d3e1c7a11fed"
+    >
+    </_route>
+    <commandedData
+        climbRate="0"
+    >
+    </commandedData>
+    <__video>
+    </__video>
+    <link
+        uid="ANDROID-0865d3e1c7a11fed"
+        type="a-f-G-U-C"
+        relation="p-p"
+    >
+    </link>
+    <_flow-tags_
+        TAK-Server-3edef6c97ae94c54afd05c9e6e465181="2026-07-31T01:20:24.741Z"
+    >
+    </_flow-tags_>
+</detail>
+<point
+lat="30.361898"
+lon="-97.410078"
+ce="1.1"
+hae="144.261"
+le="1.8"
+>
+</point>
+    </event>

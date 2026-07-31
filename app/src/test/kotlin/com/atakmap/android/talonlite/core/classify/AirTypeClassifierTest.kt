@@ -5,14 +5,21 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AirTypeClassifierTest {
-    @Test fun uasSuffixWinsOverMannedHelicopterPrefix() {
-        // a-f-A-M-H-Q starts with the manned a-f-A-M-H prefix; unmanned must still win.
-        assertEquals(AirClass.UNMANNED, AirTypeClassifier.classify("a-f-A-M-H-Q"))
-        assertEquals(AirClass.UNMANNED, AirTypeClassifier.classify("a-f-A-M-F-Q"))
+    @Test fun qFieldMeansUnmanned() {
+        // The trailing Q field is the UAV designator, across platform bases.
+        assertEquals(AirClass.UNMANNED, AirTypeClassifier.classify("a-f-A-M-H-Q")) // rotary UAS (captured)
+        assertEquals(AirClass.UNMANNED, AirTypeClassifier.classify("a-f-A-M-F-Q")) // fixed-wing UAS
     }
 
-    @Test fun mannedHelicopterIsManned() {
+    @Test fun sameBaseWithoutQIsManned() {
+        // Manned and unmanned share the base; only the Q field separates them.
         assertEquals(AirClass.MANNED, AirTypeClassifier.classify("a-f-A-M-H"))
+        assertEquals(AirClass.MANNED, AirTypeClassifier.classify("a-f-A-M-F"))
+    }
+
+    @Test fun qMustBeAWholeFieldNotASubstring() {
+        // A base whose token merely contains 'Q' is not the UAV field — must stay MANNED.
+        assertEquals(AirClass.MANNED, AirTypeClassifier.classify("a-f-A-M-HQ"))
     }
 
     @Test fun unknownFriendlyAirDefaultsToManned() {

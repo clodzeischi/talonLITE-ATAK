@@ -47,10 +47,17 @@ was just a caution ring at 60 s). Two tiers, severity per **aviation convention 
 - **Primary conflict reference = the operator's own UAS airborne position**, not the EUD.
   The thing we prevent is UAS-to-manned collision, so we measure to the drone in the air.
 - The operator's **EUD (self marker)** still matters for **launch/recovery** (helo-over-operator).
-- **Identity linkage (open item):** we must identify "my UAS" among the air tracks. Most likely
-  encoded via a CoT `<link>` parent relation or a UID pattern tied to `MapView.getDeviceUid()`.
-  **Verify empirically** by dumping a real UAS Tool CoT. Then: alerting reference = my UAS;
-  threats = all other `a-f-A-*` except mine.
+- **Identity linkage — CONFIRMED via `<link>` (2026-07-30, real UAS Tool CoT off a gov WebTAK
+  server, `docs/uas_tool.xml`).** The drone's own `uid` is a serial/Remote-ID-derived string with
+  an `_N` suffix (`420025000151383432333337_1`) — **not** the device UID, so a UID-pattern match
+  against `getDeviceUid()` would have failed. Instead the CoT carries a parent link:
+  `<link uid="ANDROID-<devuid>" type="a-f-G-U-C" relation="p-p"/>`, corroborated by
+  `<_route sender="ANDROID-<devuid>"/>`. The linked `uid` under `relation="p-p"` is the operator's
+  ATAK device UID and equals `MapView.getDeviceUid()` on that EUD.
+  **Rule:** *my UAS = any `a-f-A-*` track with a `Q` field (unmanned) whose `<link relation="p-p">`
+  uid == my device UID.* Alerting reference = my UAS; threats = all other in-range `a-f-A-*`. The
+  parent link only needs consulting on `Q` tracks (manned aircraft are identified by *absence* of `Q`
+  and are never our reference — see the `Q`-modifier rule under Settings).
 
 ## Ingestion
 
@@ -62,6 +69,69 @@ was just a caution ring at 60 s). Two tiers, severity per **aviation convention 
   rebroadcasting fake positions onto the shared DPS server. **Use the bus to listen, not to animate.**
 - Detect **new** air tracks via `MapEventDispatcher` `ITEM_ADDED`; subsequent PLI updates via a
   per-marker point-changed listener / `ITEM_REFRESH`.
+- **`<track course/speed>` — CONFIRMED present (2026-07-30):** the real CoT carries
+  `<track course="123.79" slope="0" speed="0.05"/>` (course °, speed m/s). Inbound velocity is
+  first-party, so leading/Kalman need not derive it from position deltas — keep the derived-velocity
+  path only as a fallback for manned tracks that omit `<track>`.
+- **Ingestion route — DECIDED: raw CoT event importer (2026-07-30).** We intercept the inbound
+  `CotEvent` directly and render graphics ourselves. Rationale: Kalman predict + 20 Hz smooth
+  animation **requires** the high-fidelity feed the importer preserves and the marker path flattens —
+  sender timestamps (clock-skew `Δt`), raw `<track course/speed>`, and the `<link>` parent the
+  identity rule depends on. Since we draw our own shadow marker and hide the native one, we are not
+  relying on ATAK's marker rendering anyway, so the marker route buys us nothing it can't lose.
+  - The **CoT importer is the data source**; the map-event lifecycle (`ITEM_ADDED` / `ITEM_REFRESH` /
+    `ITEM_REMOVED`) stays in use only as **lifecycle signals** — to hide/re-hide the native marker and
+    create/retire our shadow marker. Two mechanisms, two jobs.
+  - **Full adapter spec (verified against 5.5.x `main.jar`): [`ADAPTER.md`](ADAPTER.md)** — listener,
+    parser, thread-bridging `TrackStore`, 20 Hz clock, `isSelf` resolution, plugin wiring.
+
+## Eagle-6 plan ingestion (new requirement, 2026-07-30)
+
+- **Second inbound feed.** Beyond air tracks, talonLITE must ingest CoT emitted by **Eagle-6**
+  (`github.com/clodzeischi/eagle-6-ATAK`, same author) — a UAS operational-planning plugin that
+  broadcasts mission intent — and **render it on the map with appropriate timing**. Additive to the
+  deconfliction core, not a replacement.
+- **Format — READ FROM SOURCE (2026-07-30), not TBD.** Built in `cot/CotBuilder.kt` +
+  `domain/MissionCot.kt`; consumed in `cot/Eagle6CotListener.kt`. Wire shape:
+  ```xml
+  <event version="2.0" uid="{missionId}" type="t-x-eagle6-mission" how="h-g-i-g-o"
+         time="{emit}" start="{launchTimeMs}" stale="{launch+durationMin}">
+    <point .../>   <!-- = activity centroid -->
+    <detail>
+      <__eagle-detail missionId pilot platform missionType altitudeFt
+          status="PLANNED|LAUNCHING|CHANGED|CANCELLED|COMPLETE"
+          launchLat launchLon launchHae  activityLat activityLon activityHae
+          recoveryLat recoveryLon recoveryHae
+          infilWaypoints="lat,lon;lat,lon" exfilWaypoints="lat,lon;lat,lon"/>
+      <contact callsign="{pilot}"/>
+      <remarks>{human sentence, mirrors chat}</remarks>
+    </detail>
+  </event>
+  ```
+  - **Type `t-x-eagle6-mission` is deliberately non-rendering** — ATAK draws no native marker, so
+    there is nothing to hide (unlike the air-track shadow-marker dance). We draw everything ourselves.
+  - **Discriminator = presence of the `<__eagle-detail>` child**, NOT the type (Eagle-6 matches this
+    way on purpose so the type can change). This is our clean routing key, analogous to `_uastool`.
+  - **`uid` is stable per mission** — every lifecycle event re-emits the same uid, so we replace the
+    prior graphic in place rather than accumulating.
+  - Waypoints use `WaypointCodec.PAIR_COT`: points joined by `;`, lat/lon by `,`, no altitude.
+    Malformed pairs are skipped, not fatal.
+- **"Appropriate timing" — resolved from the time fields.** `start` = mission **launch time**,
+  `stale` = **end of window** (`launch + duration`); `CANCELLED` sets stale = now for a prompt wipe.
+  Timing rules to mirror: **`PLANNED` renders dashed (proposed); any active status renders solid**;
+  **`COMPLETE`/`CANCELLED` remove immediately** (don't wait on stale); otherwise self-wipe at stale.
+- **How much to draw — DECIDED (2026-07-30): full planned route + altitude, no deconfliction coupling
+  (yet).** Draw the complete mission — launch ● / activity ◯ / recovery ● plus the infil/exfil
+  waypoint legs — labeled with the `altitudeFt` block, styled **dashed while `PLANNED`, solid once
+  active**. This is richer than the Eagle-6 peer view (which draws only the amber activity ring) and
+  uses the full route + altitude that ride in the CoT. Explicitly **not** wired into the conflict
+  logic for v1 — the plan is an awareness overlay, not a soft keep-out (that coupling is a later
+  bucket). Note: Eagle-6 omits zone radii from the CoT, so any activity-ring radius is our own choice,
+  not broadcast.
+- **Reuse the same ingestion spine** — Eagle-6 itself listens via `CommsMapComponent`
+  `addOnCotEventListener` (`CotServiceRemote.CotEventListener`), the exact raw-CoT path we already
+  chose. One listener can fan out: `<__eagle-detail>` → plan renderer; `a-f-A-*` → deconfliction core.
+  Keep Eagle-6 plan geometry in its **own non-broadcasting map group**.
 
 ## Rendering — shadow marker
 
@@ -149,8 +219,8 @@ a plain `Config` value, the adapter backs it with ATAK preferences; tests hand t
 
 | Setting | Default | Range | Notes |
 |---|---|---|---|
-| Process manned air | ON | — | if OFF, ignore `a-f-A-M-H*` and let ATAK render it natively |
-| Process unmanned air | OFF | — | treat *other* operators' drones as threats; drone-vs-drone is a later bucket |
+| Process manned air | ON | — | if OFF, ignore air tracks **without** a `Q` field and let ATAK render them natively |
+| Process unmanned air | OFF | — | treat *other* operators' drones (`Q` field, parent≠me) as threats; drone-vs-drone is a later bucket |
 | Range gate | 15 km | 5–20 km | hard processing boundary; beyond it ATAK renders natively |
 | Kalman (predict + animate) | OFF | — | drives graphics **and** warnings; enabling shows the model disclaimer |
 | Caution | 120 s | 60–180 s | ring = groundspeed × seconds (example: a 50 m/s helo covers 9 km in 180 s) |
@@ -164,9 +234,21 @@ a plain `Config` value, the adapter backs it with ATAK preferences; tests hand t
 - **The manned/unmanned toggles gate THREAT rendering, not self-reference.** My own UAS is the
   reference geometry and is tracked regardless of the toggles — "process unmanned" means "treat
   *other* drones as threats," never "identify my drone."
-- **Type strings are assumptions pending real CoT capture (Monday):** manned `a-f-A-M-H*`, UAS
-  `a-f-A-M-F-Q` / `a-f-A-M-H-Q`. Keep the match strings in **one place in core**, data-driven, so a
-  wrong guess is a one-line fix.
+- **Manned vs unmanned = the `Q` modifier (CONFIRMED 2026-07-30, operational convention).** Manned and
+  unmanned air share the same base (`a-f-A-M-H…`), so a **prefix match catches both** — do not try to
+  split them by prefix. The trailing **`Q` field is the UAV/unmanned designator**: `a-f-A-M-H-Q` =
+  unmanned rotary, `a-f-A-M-H` (no Q) = manned. **Rule: type has a `Q` field → unmanned; no `Q` →
+  manned.** (Work practice: "look for Q in the code.") Implement as a `-Q` hierarchy-field test, kept
+  in **one place in core**, data-driven.
+- **Two orthogonal classifiers — keep them separate:**
+  - **`Q` modifier** → *manned vs unmanned* (aircraft category).
+  - **`<link relation="p-p">` parent uid == my device uid** → *mine vs someone else's* (ownership),
+    and only meaningful on `Q` (unmanned) tracks.
+  - Combined: **my drone** = `Q` + parent==me (reference geometry, always tracked); **other operator's
+    drone** = `Q` + parent≠me (threat iff "process unmanned"); **manned** = no `Q` (threat iff
+    "process manned"), never our reference.
+- **`<_uastool>` detail element** is present on UAS Tool tracks — a secondary "originated from UAS
+  Tool" discriminator / self-UAS fallback, independent of the 2525 leaf.
 
 **Surfaced but not yet decided (the enumeration exposed these gaps):**
 - **Alert-output toggles** — vibrate / sound / flash independently (EUD-in-a-pouch vs a quiet OP).
@@ -236,12 +318,18 @@ not mocks.** Don't drift into implementation-coupled `verify {}` chains. Write t
 
 ## Open items / next actions
 
-- **Capture real sample CoTs** (Monday, at work) and drop the XML in for analysis: (a) a UAS Tool
-  drone marker, (b) an "Air Track" manned pilot. Purpose: confirm the **identity linkage** (`<link>`
-  / UID pattern vs `getDeviceUid()`) and the **2525 type codes**. **Working assumptions to verify:**
-  manned `a-f-A-M-H*`, UAS `a-f-A-M-F-Q` / `a-f-A-M-H-Q`.
-- **Confirm** inbound air tracks carry the `<track course/speed>` element (expected yes; decides
-  whether Kalman is a v1 need or a refinement).
+- ~~**Capture UAS Tool drone CoT**~~ **DONE (2026-07-30, `docs/uas_tool.xml`).** Confirmed: UAS leaf
+  `a-f-A-M-H-Q`; identity linkage via `<link relation="p-p">` parent uid == device uid (not a UID
+  pattern); `<track course/speed>` present; `<_uastool>` detail as secondary discriminator.
+- ~~**Capture the "Air Track" manned pilot CoT**~~ **RESOLVED by operational convention (2026-07-30):**
+  manned/unmanned split is the **`Q` field** (Q → unmanned, no Q → manned), not separate prefixes. A
+  live manned sample would still be nice-to-have for the exact leaf, but it is **no longer blocking** —
+  see the `Q`-modifier rule under Settings.
+- ~~**Decide the ingestion route**~~ **DECIDED: raw CoT event importer** (needed for Kalman + 20 Hz
+  self-rendered animation; see Ingestion section).
+- ~~**Capture the Eagle-6 CoT**~~ **DONE — read from source** (`clodzeischi/eagle-6-ATAK`, spec in
+  "Eagle-6 plan ingestion"). Render decision made: **full planned route + altitude, dashed→solid,
+  awareness-only** (no conflict-logic coupling in v1).
 
 ## Licensing / distribution
 

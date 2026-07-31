@@ -39,7 +39,7 @@ class TalonLite(serviceController: IServiceController) : IPlugin {
         toolbarItem = ToolbarItem.Builder(
             pluginContext!!.getString(R.string.app_name),
             MarshalManager.marshal(
-                pluginContext!!.getResources().getDrawable(R.drawable.ic_launcher),
+                pluginContext!!.getResources().getDrawable(R.drawable.logo),
                 Drawable::class.java,
                 Bitmap::class.java
             )
